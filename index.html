@@ -1,0 +1,1323 @@
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+<title>RVezy Wreck Rush</title>
+<style>
+  :root {
+    --teal: #12a594;
+    --teal-dark: #0c7c70;
+    --navy: #0f2c3f;
+    --navy-2: #143b52;
+    --coral: #ff6b57;
+    --gold: #ffce54;
+    --cream: #f4f7f6;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    margin: 0; height: 100%;
+    background: radial-gradient(120% 120% at 50% 0%, #1b4a63 0%, var(--navy) 60%, #08202e 100%);
+    color: var(--cream);
+    font-family: "Trebuchet MS", "Segoe UI", system-ui, sans-serif;
+    overflow: hidden;
+    user-select: none;
+  }
+  #wrap {
+    height: 100%;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 12px; padding: 12px;
+  }
+  #hud {
+    width: 100%; max-width: 520px;
+    display: flex; align-items: stretch; gap: 10px;
+  }
+  .card {
+    background: linear-gradient(180deg, var(--navy-2), #0d2a3c);
+    border: 1px solid rgba(255,255,255,.08);
+    border-radius: 14px;
+    padding: 8px 14px;
+    box-shadow: 0 6px 20px rgba(0,0,0,.35), inset 0 1px 0 rgba(255,255,255,.05);
+  }
+  .card .label {
+    font-size: 11px; letter-spacing: .12em; text-transform: uppercase;
+    color: #8fb3bf; font-weight: 700;
+  }
+  .card .value { font-size: 26px; font-weight: 800; line-height: 1.1; }
+  #damageCard { flex: 1; }
+  #damageCard .value { color: var(--gold); text-shadow: 0 0 18px rgba(255,206,84,.35); }
+  #timeCard { min-width: 96px; text-align: right; }
+  #timeCard.low .value { color: var(--coral); animation: pulse .6s infinite; }
+  @keyframes pulse { 50% { opacity: .45; } }
+  #stage { position: relative; }
+  canvas { display: block; border-radius: 18px; box-shadow: 0 18px 50px rgba(0,0,0,.5); }
+  #brand {
+    display: flex; align-items: center; gap: 8px; opacity: .9; font-weight: 800;
+    letter-spacing: .02em; font-size: 15px;
+  }
+  #brand .dot { width: 12px; height: 12px; border-radius: 50%;
+    background: var(--teal); box-shadow: 0 0 0 3px rgba(18,165,148,.25); }
+  #brand small { font-weight: 600; color: #9fc0cb; letter-spacing: .18em; text-transform: uppercase; font-size: 10px; }
+  /* overlay screens */
+  .overlay {
+    position: absolute; inset: 0; border-radius: 18px;
+    background: radial-gradient(120% 120% at 50% 10%, rgba(20,59,82,.92), rgba(8,32,46,.97));
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    text-align: center; padding: 24px; gap: 14px; backdrop-filter: blur(3px);
+  }
+  .overlay.hidden { display: none; }
+  .overlay h1 { margin: 0; font-size: 40px; font-weight: 900; letter-spacing: -.01em; }
+  .overlay h1 .accent { color: var(--teal); }
+  .overlay p { margin: 0; max-width: 320px; color: #bcd4dc; line-height: 1.5; font-size: 15px; }
+  .bigscore { font-size: 15px; color: #8fb3bf; text-transform: uppercase; letter-spacing: .14em; font-weight: 700; }
+  .bigscore b { display: block; font-size: 52px; color: var(--gold); letter-spacing: -.02em;
+    text-shadow: 0 0 30px rgba(255,206,84,.4); }
+  .rank { font-size: 20px; font-weight: 800; color: var(--coral); }
+  button.play {
+    margin-top: 6px; border: none; cursor: pointer;
+    background: linear-gradient(180deg, var(--teal), var(--teal-dark));
+    color: white; font-weight: 900; font-size: 20px; letter-spacing: .02em;
+    padding: 14px 40px; border-radius: 999px;
+    box-shadow: 0 10px 24px rgba(18,165,148,.45), inset 0 1px 0 rgba(255,255,255,.3);
+    transition: transform .08s ease, filter .1s ease;
+  }
+  button.play:active { transform: translateY(2px) scale(.98); filter: brightness(1.05); }
+  .hint { font-size: 12px; color: #7fa2ae; }
+  .legend { display:flex; flex-wrap:wrap; gap:8px 14px; justify-content:center; max-width:360px; }
+  .legend span { font-size:12px; color:#bcd4dc; display:flex; align-items:center; gap:5px; }
+  .legend i { width:12px; height:12px; border-radius:3px; display:inline-block; }
+  /* tree rescue power-up */
+  #treeCard { min-width: 76px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px; }
+  #treeCard .label { text-align:center; }
+  #treeSlot { position:relative; width:44px; height:44px; display:flex; align-items:center; justify-content:center; }
+  #treeSlot.empty { opacity:.28; filter:grayscale(1); }
+  #treeSlot.ready { cursor:grab; touch-action:none; }
+  #treeSlot.ready:active { cursor:grabbing; }
+  #treeSlot svg { width:40px; height:40px; display:block; pointer-events:none;
+    filter: drop-shadow(0 3px 6px rgba(0,0,0,.4)); }
+  #treeSlot.ready svg { animation: treebob 1.8s ease-in-out infinite; }
+  @keyframes treebob { 50% { transform: translateY(-3px); } }
+  #treeCount { position:absolute; right:-6px; top:-4px; min-width:18px; height:18px; padding:0 4px;
+    background: var(--gold); color:#3a2c00; font-size:11px; font-weight:900; line-height:18px;
+    text-align:center; border-radius:9px; box-shadow:0 2px 5px rgba(0,0,0,.4); }
+  #treeCount.hidden { display:none; }
+  #treeCard.flash { animation: treeflash .6s ease; }
+  @keyframes treeflash { 0%{ box-shadow:0 0 0 0 rgba(75,212,125,.0);} 30%{ box-shadow:0 0 0 4px rgba(75,212,125,.5);} 100%{ box-shadow:0 0 0 0 rgba(75,212,125,0);} }
+  .tree-ghost { position:fixed; z-index:50; width:56px; height:56px; margin-left:-28px; margin-top:-28px;
+    pointer-events:none; filter: drop-shadow(0 6px 12px rgba(0,0,0,.5)); }
+  .tree-ghost svg { width:100%; height:100%; }
+  /* screen buttons + unlock banner */
+  .btncol { display:flex; flex-direction:column; gap:10px; align-items:center; }
+  button.play.alt { background: linear-gradient(180deg,#3a4658,#28303d);
+    box-shadow: 0 8px 20px rgba(0,0,0,.4), inset 0 1px 0 rgba(255,255,255,.12); }
+  button.play.small { font-size:16px; padding:11px 30px; }
+  .unlock { font-size:14px; font-weight:800; color:#5fe08c;
+    background:rgba(75,212,125,.12); border:1px solid rgba(75,212,125,.35);
+    padding:8px 14px; border-radius:10px; max-width:320px; }
+  .unlock.hidden { display:none; }
+  /* level 2 — garage palette */
+  body.level-2 { background: radial-gradient(120% 120% at 50% 0%, #3a3f47 0%, #23262b 55%, #131417 100%); }
+  body.level-2 #damageCard .value { color:#ff8c1a; text-shadow:0 0 18px rgba(255,140,26,.35); }
+  body.level-2 .card { background: linear-gradient(180deg,#2c313a,#20242b); }
+  body.level-2 .overlay { background: radial-gradient(120% 120% at 50% 10%, rgba(48,52,60,.94), rgba(18,19,22,.97)); }
+  body.level-2 .overlay h1 .accent, body.level-2 .bigscore b { color:#ff8c1a; }
+  body.level-2 .bigscore b { text-shadow:0 0 30px rgba(255,140,26,.4); }
+  body.level-2 button.play:not(.alt) { background: linear-gradient(180deg,#ff8c1a,#d9700a);
+    box-shadow: 0 10px 24px rgba(255,140,26,.4), inset 0 1px 0 rgba(255,255,255,.3); }
+  body.level-2 #treeCount { background:#ff8c1a; color:#3a2200; }
+  /* level 3 — boardroom / deal palette */
+  body.level-3 { background: radial-gradient(120% 120% at 50% 0%, #245040 0%, #163227 55%, #0b1a14 100%); }
+  body.level-3 #damageCard .value { color:#8fe0b0; text-shadow:0 0 18px rgba(143,224,176,.35); }
+  body.level-3 .card { background: linear-gradient(180deg,#1d3a2e,#132a20); }
+  body.level-3 .overlay { background: radial-gradient(120% 120% at 50% 10%, rgba(30,58,46,.94), rgba(11,26,20,.97)); }
+  body.level-3 .overlay h1 .accent, body.level-3 .bigscore b { color:#8fe0b0; }
+  body.level-3 .bigscore b { text-shadow:0 0 30px rgba(143,224,176,.4); }
+  body.level-3 button.play:not(.alt) { background: linear-gradient(180deg,#39c07f,#248a58);
+    box-shadow: 0 10px 24px rgba(57,192,127,.4), inset 0 1px 0 rgba(255,255,255,.3); }
+</style>
+
+<div id="wrap">
+  <div id="brand"><span class="dot"></span> RVezy <small>&nbsp;Wreck Rush</small></div>
+  <div id="hud">
+    <div class="card" id="damageCard">
+      <div class="label">Insurance Damage</div>
+      <div class="value" id="damage">$0</div>
+    </div>
+    <div class="card" id="timeCard">
+      <div class="label">Time</div>
+      <div class="value" id="time">90</div>
+    </div>
+    <div class="card" id="treeCard" title="Drag onto the board to knock out a plus of tiles">
+      <div class="label">Rescue</div>
+      <div id="treeSlot" class="empty"><span id="treeCount" class="hidden">0</span></div>
+    </div>
+  </div>
+
+  <div id="stage">
+    <canvas id="game"></canvas>
+
+    <div class="overlay" id="startScreen">
+      <h1 id="startTitle">Wreck <span class="accent">Rush</span></h1>
+      <p id="startDesc"></p>
+      <div class="legend" id="legend"></div>
+      <div class="btncol" id="levelBtns"></div>
+      <div class="hint">Tip: long lines &amp; chain reactions = huge multipliers</div>
+    </div>
+
+    <div class="overlay hidden" id="endScreen">
+      <h1>Time's <span class="accent">Up!</span></h1>
+      <div class="bigscore" id="finalLabel">Total Damage<b>$0</b></div>
+      <div class="rank" id="rank"></div>
+      <div class="unlock hidden" id="unlockMsg"></div>
+      <div class="btncol" id="endBtns"></div>
+      <div class="hint" id="bestLine"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+  "use strict";
+
+  // ---------- Config ----------
+  const COLS = 8, ROWS = 8;
+  const GAME_SECONDS = 90;
+
+  // Level 1 — RVs (blue & white). Level 2 — garage tools (industrial colours).
+  // Each type is drawn as a recolorable silhouette; both sets have 6 types so the
+  // engine (random refill, matching) is identical.
+  const TYPES_L1 = [
+    { name: "Class C",        body: "#3aa6e0" }, // azure
+    { name: "Class A",        body: "#1f3f8f" }, // deep blue
+    { name: "Travel Trailer", body: "#7fc0f2" }, // sky
+    { name: "Pop-top Van",    body: "#2bb6be" }, // teal
+    { name: "Fifth Wheel",    body: "#5a63c4" }, // indigo
+    { name: "Camper Van",     body: "#2f6fd6" }, // royal
+  ];
+  const TYPES_L2 = [
+    { name: "Tire",       body: "#3c4149" }, // rubber charcoal
+    { name: "Wheelbase",  body: "#6b7885" }, // steel
+    { name: "Muffler",    body: "#4a7fa5" }, // steel blue
+    { name: "Paint Gun",  body: "#ff8c1a" }, // safety orange
+    { name: "Spark Plug", body: "#c2922f" }, // brass/copper
+    { name: "Battery",    body: "#d0433a" }, // battery red
+  ];
+  const TYPES_L3 = [
+    { name: "Camera",     body: "#59647a" }, // slate
+    { name: "Message",    body: "#2fa06a" }, // green
+    { name: "Puzzle",     body: "#e0a63a" }, // amber
+    { name: "Contract",   body: "#4a86b0" }, // blue
+    { name: "Paperclip",  body: "#9c6b4a" }, // bronze
+    { name: "Price Tag",  body: "#cf4a3d" }, // red
+  ];
+  // Active tile set / silhouettes / scoring markup — set by setLevel().
+  let TYPES = TYPES_L1;
+  let SILHOUETTES = null;
+  let scoreMult = 1;
+  let level = 1;
+  let startPrice = 0;    // level 3: the opening (inflated) quote you negotiate down
+  let lastL2Score = 0;   // carried from the most recent Quote Rush run
+
+  // ---------- Canvas sizing ----------
+  const canvas = document.getElementById("game");
+  const ctx = canvas.getContext("2d");
+  let TILE = 62, PAD = 8, DPR = 1;
+  let boardW = 0, boardH = 0;
+
+  function sizeCanvas() {
+    const maxW = Math.min(window.innerWidth - 24, 520);
+    const maxH = window.innerHeight - 200;
+    const size = Math.max(240, Math.min(maxW, maxH, 520));
+    TILE = Math.floor((size - PAD * 2) / COLS);
+    boardW = TILE * COLS + PAD * 2;
+    boardH = TILE * ROWS + PAD * 2;
+    DPR = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = boardW * DPR;
+    canvas.height = boardH * DPR;
+    canvas.style.width = boardW + "px";
+    canvas.style.height = boardH + "px";
+    document.querySelectorAll(".overlay").forEach(o => { o.style.width = boardW+"px"; o.style.height = boardH+"px"; });
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    reflowTiles();
+  }
+
+  // Snap all tiles to their logical grid position after a resize so a changed
+  // TILE size doesn't leave tiles clustered/offset.
+  function reflowTiles() {
+    if (!grid || !grid.length) return;
+    // resolve (don't drop) in-flight tweens computed against the old TILE size,
+    // so any awaiting swap/cascade chain continues instead of hanging.
+    while (tweens.length) tweens.pop().resolve();
+    strikes.length = 0;
+    for (let r = 0; r < ROWS; r++) {
+      for (let c = 0; c < COLS; c++) {
+        const t = grid[r] && grid[r][c];
+        if (t) { t.px = PAD + c * TILE; t.py = PAD + r * TILE; }
+      }
+    }
+  }
+
+  // ---------- Tween manager ----------
+  const tweens = [];
+  function animate(obj, props, dur, ease) {
+    ease = ease || (t => 1 - Math.pow(1 - t, 3)); // easeOutCubic
+    return new Promise(resolve => {
+      const from = {}; for (const k in props) from[k] = obj[k];
+      tweens.push({ obj, props, from, dur, ease, t: 0, resolve });
+    });
+  }
+  function updateTweens(dt) {
+    for (let i = tweens.length - 1; i >= 0; i--) {
+      const tw = tweens[i];
+      tw.t += dt;
+      let p = Math.min(1, tw.t / tw.dur);
+      const e = tw.ease(p);
+      for (const k in tw.props) tw.obj[k] = tw.from[k] + (tw.props[k] - tw.from[k]) * e;
+      if (p >= 1) { tweens.splice(i, 1); tw.resolve(); }
+    }
+  }
+  const wait = ms => new Promise(r => setTimeout(r, ms));
+
+  // ---------- Game state ----------
+  let grid = [];         // grid[r][c] = tile object or null
+  let busy = false;
+  let running = false;
+  let selected = null;   // {r,c}
+  let damage = 0;
+  let timeLeft = GAME_SECONDS;
+  let bestLine = 0;
+  const particles = [];
+  let shake = 0;
+  let floaters = [];     // floating score text
+  const strikes = [];    // red-pen strikethroughs (level 2 "paperwork" fx)
+
+  function makeTile(type, r, c, py) {
+    return { type, r, c, px: PAD + c*TILE, py: py !== undefined ? py : PAD + r*TILE, scale: 1 };
+  }
+
+  function newBoardNoMatches() {
+    grid = [];
+    for (let r = 0; r < ROWS; r++) {
+      grid[r] = [];
+      for (let c = 0; c < COLS; c++) {
+        let t;
+        do { t = (Math.random() * TYPES.length) | 0; }
+        while (
+          (c >= 2 && grid[r][c-1].type === t && grid[r][c-2].type === t) ||
+          (r >= 2 && grid[r-1][c].type === t && grid[r-2][c].type === t)
+        );
+        grid[r][c] = makeTile(t, r, c);
+      }
+    }
+  }
+
+  // ---------- Matching ----------
+  function findMatches() {
+    const matched = new Set();
+    // rows
+    for (let r = 0; r < ROWS; r++) {
+      let run = 1;
+      for (let c = 1; c <= COLS; c++) {
+        const same = c < COLS && grid[r][c] && grid[r][c-1] && grid[r][c].type === grid[r][c-1].type;
+        if (same) run++;
+        else {
+          if (run >= 3) for (let k = c-run; k < c; k++) matched.add(r+","+k);
+          run = 1;
+        }
+      }
+    }
+    // cols
+    for (let c = 0; c < COLS; c++) {
+      let run = 1;
+      for (let r = 1; r <= ROWS; r++) {
+        const same = r < ROWS && grid[r][c] && grid[r-1][c] && grid[r][c].type === grid[r-1][c].type;
+        if (same) run++;
+        else {
+          if (run >= 3) for (let k = r-run; k < r; k++) matched.add(k+","+c);
+          run = 1;
+        }
+      }
+    }
+    return matched;
+  }
+
+  // Returns list of run-lengths for scoring (rows + cols separately)
+  function matchRuns() {
+    const runs = [];
+    for (let r = 0; r < ROWS; r++) {
+      let run = 1;
+      for (let c = 1; c <= COLS; c++) {
+        const same = c < COLS && grid[r][c] && grid[r][c-1] && grid[r][c].type === grid[r][c-1].type;
+        if (same) run++; else { if (run >= 3) runs.push(run); run = 1; }
+      }
+    }
+    for (let c = 0; c < COLS; c++) {
+      let run = 1;
+      for (let r = 1; r <= ROWS; r++) {
+        const same = r < ROWS && grid[r][c] && grid[r-1][c] && grid[r][c].type === grid[r-1][c].type;
+        if (same) run++; else { if (run >= 3) runs.push(run); run = 1; }
+      }
+    }
+    return runs;
+  }
+
+  // Contiguous matched runs as line segments (for pen strikethroughs).
+  function matchSegments() {
+    const segs = [];
+    for (let r = 0; r < ROWS; r++) {
+      let run = 1;
+      for (let c = 1; c <= COLS; c++) {
+        const same = c < COLS && grid[r][c] && grid[r][c-1] && grid[r][c].type === grid[r][c-1].type;
+        if (same) run++; else { if (run >= 3) segs.push({r0:r,c0:c-run,r1:r,c1:c-1,horiz:true}); run = 1; }
+      }
+    }
+    for (let c = 0; c < COLS; c++) {
+      let run = 1;
+      for (let r = 1; r <= ROWS; r++) {
+        const same = r < ROWS && grid[r][c] && grid[r-1][c] && grid[r][c].type === grid[r-1][c].type;
+        if (same) run++; else { if (run >= 3) segs.push({r0:r-run,c0:c,r1:r-1,c1:c,horiz:false}); run = 1; }
+      }
+    }
+    return segs;
+  }
+
+  // Expand a matched set to include every same-type tile orthogonally connected
+  // to a matched tile (level 3 "negotiation" clears whole connected clusters).
+  function expandConnected(matched) {
+    const out = new Set(matched);
+    const stack = [...matched].map(s => s.split(",").map(Number));
+    while (stack.length) {
+      const [r,c] = stack.pop();
+      const cell = grid[r] && grid[r][c];
+      if (!cell) continue;
+      const t = cell.type;
+      for (const [dr,dc] of [[1,0],[-1,0],[0,1],[0,-1]]) {
+        const nr = r+dr, nc = c+dc;
+        if (nr<0||nr>=ROWS||nc<0||nc>=COLS) continue;
+        const key = nr+","+nc;
+        if (out.has(key)) continue;
+        if (grid[nr][nc] && grid[nr][nc].type === t) { out.add(key); stack.push([nr,nc]); }
+      }
+    }
+    return out;
+  }
+
+  function anyPossibleMove() {
+    const swapType = (r1,c1,r2,c2) => {
+      const a=grid[r1][c1].type, b=grid[r2][c2].type;
+      grid[r1][c1].type=b; grid[r2][c2].type=a;
+      const has = findMatches().size>0;
+      grid[r1][c1].type=a; grid[r2][c2].type=b;
+      return has;
+    };
+    for (let r=0;r<ROWS;r++) for (let c=0;c<COLS;c++){
+      if (c<COLS-1 && swapType(r,c,r,c+1)) return true;
+      if (r<ROWS-1 && swapType(r,c,r+1,c)) return true;
+    }
+    return false;
+  }
+
+  // ---------- Explosions ----------
+  function explode(r, c, type) {
+    const cx = PAD + c*TILE + TILE/2, cy = PAD + r*TILE + TILE/2;
+    const col = TYPES[type].body;
+    const n = 10 + (Math.random()*6|0);
+    for (let i = 0; i < n; i++) {
+      const a = Math.random()*Math.PI*2, sp = 60 + Math.random()*180;
+      particles.push({ x: cx, y: cy, vx: Math.cos(a)*sp, vy: Math.sin(a)*sp - 40,
+        life: 0.5 + Math.random()*0.4, age: 0, r: 2 + Math.random()*4,
+        color: Math.random()<0.4 ? "#ffce54" : col });
+    }
+    // debris ring flash
+    particles.push({ ring:true, x: cx, y: cy, age:0, life:0.32, r: TILE*0.25, color: col });
+  }
+
+  // Paperwork fx (level 2): shredded-paper strips flutter down from a cleared tile.
+  function shred(r, c, type) {
+    const cx = PAD + c*TILE + TILE/2, cy = PAD + r*TILE + TILE/2;
+    const tint = TYPES[type].body;
+    const n = 6 + (Math.random()*3|0);
+    for (let i = 0; i < n; i++) {
+      particles.push({ paper:true,
+        x: cx + (Math.random()-0.5)*TILE*0.5, y: cy + (Math.random()-0.5)*TILE*0.4,
+        vx: (Math.random()-0.5)*90, vy: -30 + Math.random()*40,
+        rot: Math.random()*Math.PI, vrot: (Math.random()-0.5)*7,
+        w: 3 + Math.random()*3, h: 9 + Math.random()*11,
+        life: 0.7 + Math.random()*0.5, age: 0,
+        // manila / grey paper tones read on both the light tiles and dark board;
+        // an occasional part-coloured strip for variety.
+        color: [ "#e4d8bd", "#cfc7b2", "#b9b09a", tint ][ Math.random()<0.8 ? (Math.random()*3|0) : 3 ] });
+    }
+  }
+
+  // Negotiation fx (level 3): a soft green/gold "deal" pop — money coming back.
+  function dealPop(r, c, type) {
+    const cx = PAD + c*TILE + TILE/2, cy = PAD + r*TILE + TILE/2;
+    const n = 6 + (Math.random()*4|0);
+    for (let i = 0; i < n; i++) {
+      const a = Math.random()*Math.PI*2, sp = 40 + Math.random()*130;
+      particles.push({ x: cx, y: cy, vx: Math.cos(a)*sp, vy: Math.sin(a)*sp - 60,
+        life: 0.5 + Math.random()*0.4, age: 0, r: 2 + Math.random()*3.5,
+        color: Math.random()<0.5 ? "#39c07f" : "#ffd76a" });
+    }
+  }
+
+  // Route a cleared tile to the level's effect.
+  function clearTile(r, c, type) {
+    if (LV.fx === "paper") shred(r,c,type);
+    else if (LV.fx === "deal") dealPop(r,c,type);
+    else explode(r,c,type);
+  }
+
+  // Add a red-pen strikethrough over a matched run segment.
+  function addStrike(s) {
+    const cx0 = PAD + s.c0*TILE + TILE/2, cy0 = PAD + s.r0*TILE + TILE/2;
+    const cx1 = PAD + s.c1*TILE + TILE/2, cy1 = PAD + s.r1*TILE + TILE/2;
+    let x0,y0,x1,y1;
+    if (s.horiz) { x0 = cx0 - TILE*0.34; x1 = cx1 + TILE*0.34; y0 = cy0 - 3; y1 = cy1 + 3; }
+    else         { y0 = cy0 - TILE*0.34; y1 = cy1 + TILE*0.34; x0 = cx0 - 3; x1 = cx1 + 3; }
+    strikes.push({ x0, y0, x1, y1, age: 0, life: 0.6 });
+  }
+
+  function updateParticles(dt) {
+    for (let i = particles.length-1; i>=0; i--) {
+      const p = particles[i];
+      p.age += dt;
+      if (p.age >= p.life) { particles.splice(i,1); continue; }
+      if (p.paper) {
+        p.vy += 360*dt; p.vx *= 0.98;
+        p.x += p.vx*dt; p.y += p.vy*dt; p.rot += p.vrot*dt;
+      } else if (!p.ring) {
+        p.vy += 520*dt;
+        p.x += p.vx*dt; p.y += p.vy*dt;
+      }
+    }
+    for (let i = strikes.length-1;i>=0;i--){
+      strikes[i].age += dt;
+      if (strikes[i].age >= strikes[i].life) strikes.splice(i,1);
+    }
+    for (let i = floaters.length-1;i>=0;i--){
+      const f=floaters[i]; f.age+=dt; f.y-=32*dt;
+      if (f.age>=f.life) floaters.splice(i,1);
+    }
+  }
+
+  // Drop tiles into gaps and refill from the top; returns when all falls finish.
+  function collapseAndRefill() {
+    const falls = [];
+    for (let c = 0; c < COLS; c++) {
+      let write = ROWS-1;
+      for (let r = ROWS-1; r >= 0; r--) {
+        if (grid[r][c]) {
+          if (write !== r) {
+            grid[write][c] = grid[r][c];
+            grid[write][c].r = write;
+            grid[r][c] = null;
+            falls.push(animate(grid[write][c], { py: PAD + write*TILE }, 0.22));
+          }
+          write--;
+        }
+      }
+      let spawnAbove = 1;
+      for (let r = write; r >= 0; r--) {
+        const t = (Math.random()*TYPES.length)|0;
+        const tile = makeTile(t, r, c, PAD - spawnAbove*TILE);
+        grid[r][c] = tile;
+        spawnAbove++;
+        falls.push(animate(tile, { py: PAD + r*TILE }, 0.28));
+      }
+    }
+    return Promise.all(falls);
+  }
+
+  // ---------- Core resolve loop ----------
+  async function resolveCascades() {
+    let cascade = 0;
+    while (true) {
+      let matched = findMatches();
+      if (matched.size === 0) break;
+      cascade++;
+      const runs = matchRuns();
+      const maxRun = Math.max(...runs);
+      for (const len of runs) if (len > bestLine) bestLine = len;
+      // negotiation clears whole connected clusters of the matched type
+      if (LV.connectedClear) matched = expandConnected(matched);
+
+      // centre of the cleared set (for the floater)
+      const arr = [...matched].map(s=>s.split(",").map(Number));
+      let sr=0,sc=0; arr.forEach(([r,c])=>{sr+=r;sc+=c;});
+      const fx = PAD + (sc/arr.length)*TILE + TILE/2, fy = PAD + (sr/arr.length)*TILE + TILE/2;
+
+      if (LV.mode === "reduce") {
+        // negotiate the price DOWN — a fraction of the CURRENT price, so it
+        // slows as it drops (diminishing returns) and never quite hits zero.
+        const frac = Math.min(0.14, 0.004 * matched.size * cascade);
+        const cut = Math.min(damage, Math.round(damage * frac));
+        damage -= cut; updateDamageUI();
+        floaters.push({ x: fx, y: fy, text: "-$"+cut.toLocaleString(), age:0, life:1.0, color:"#39c07f" });
+      } else {
+        // rack the price UP — base × cascade × level markup
+        let gained = 0;
+        for (const len of runs) gained += len*len*40;
+        gained *= cascade * scoreMult;
+        addDamage(gained);
+        const tag = (scoreMult>1?("×"+scoreMult+"  "):"") + (cascade>1?("x"+cascade+"  "):"");
+        floaters.push({ x: fx, y: fy, text: tag + "$"+gained.toLocaleString(), age:0, life:0.9,
+          color: (scoreMult>1 || cascade>1) ? "#ffce54" : "#ffffff" });
+      }
+
+      // mark + remove
+      if (LV.fx === "paper") {
+        shake = Math.min(4, 1 + maxRun*0.4);
+        for (const s of matchSegments()) addStrike(s);
+      } else if (LV.fx === "deal") {
+        shake = Math.min(3, 1 + maxRun*0.3);
+      } else {
+        shake = Math.min(18, 4 + maxRun*2 + cascade*1.5);
+      }
+      for (const s of matched) {
+        const [r,c] = s.split(",").map(Number);
+        if (grid[r][c]) { clearTile(r,c,grid[r][c].type); grid[r][c] = null; }
+      }
+      await wait(LV.fx === "paper" ? 150 : (LV.fx === "deal" ? 110 : 90));
+      await collapseAndRefill();
+    }
+  }
+
+  // ---------- Rescue power-up (L1 tree = plus, L2 red tape = row) ----------
+  const RESCUE_COST = 5000;   // one per 5000 points
+  const MAX_RESCUE = 1;       // never bank more than one
+  let treesAvailable = 0, treesGranted = 0;
+
+  function addDamage(amt) {
+    damage += amt;
+    updateDamageUI();
+    const should = Math.floor(damage / RESCUE_COST);
+    if (should > treesGranted) {
+      treesGranted = should;
+      if (treesAvailable < MAX_RESCUE) { treesAvailable = MAX_RESCUE; updateTreeUI(true); }
+    }
+  }
+
+  // Which cells a dropped rescue clears, based on the level's rescue kind.
+  function rescueCells(cell) {
+    if (LV.rescue.kind === "row") {
+      const out = []; for (let c=0;c<COLS;c++) out.push([cell.r, c]); return out;
+    }
+    // "plus": the tile + its 4 orthogonal neighbours
+    return [[cell.r,cell.c],[cell.r-1,cell.c],[cell.r+1,cell.c],[cell.r,cell.c-1],[cell.r,cell.c+1]]
+      .filter(([r,c]) => r>=0 && r<ROWS && c>=0 && c<COLS);
+  }
+
+  async function useTree(cell) {
+    if (busy || treesAvailable <= 0) return;
+    busy = true;
+    treesAvailable--; updateTreeUI();
+    let cleared = 0;
+    const paper = LV.fx === "paper";
+    shake = paper ? 4 : 16;
+    if (paper) {
+      if (LV.rescue.kind === "row") addStrike({r0:cell.r,c0:0,r1:cell.r,c1:COLS-1,horiz:true});
+      else { addStrike({r0:cell.r,c0:Math.max(0,cell.c-1),r1:cell.r,c1:Math.min(COLS-1,cell.c+1),horiz:true});
+             addStrike({r0:Math.max(0,cell.r-1),c0:cell.c,r1:Math.min(ROWS-1,cell.r+1),c1:cell.c,horiz:false}); }
+    }
+    for (const [r,c] of rescueCells(cell)) {
+      if (grid[r] && grid[r][c]) { clearTile(r,c,grid[r][c].type); grid[r][c] = null; cleared++; }
+    }
+    if (!paper) rescueBurst(cell.r, cell.c);
+    const gained = cleared * 150 * scoreMult;
+    addDamage(gained);
+    floaters.push({ x: PAD+cell.c*TILE+TILE/2, y: PAD+cell.r*TILE+TILE/2,
+      text: LV.rescue.shout + "  $"+gained.toLocaleString(), age:0, life:1.1, color: LV.rescue.burst });
+    await wait(paper ? 150 : 110);
+    await collapseAndRefill();
+    await resolveCascades();
+    if (!anyPossibleMove()) await reshuffle();
+    busy = false;
+  }
+
+  function rescueBurst(r, c) {
+    const col = LV.rescue.burst, col2 = LV.rescue.burst2;
+    const cx = PAD + c*TILE + TILE/2, cy = PAD + r*TILE + TILE/2;
+    for (let i = 0; i < 18; i++) {
+      const a = Math.random()*Math.PI*2, sp = 70 + Math.random()*200;
+      particles.push({ x: cx, y: cy, vx: Math.cos(a)*sp, vy: Math.sin(a)*sp - 50,
+        life: 0.5 + Math.random()*0.5, age: 0, r: 2 + Math.random()*4,
+        color: Math.random()<0.5 ? col : col2 });
+    }
+    particles.push({ ring:true, x: cx, y: cy, age:0, life:0.4, r: TILE*0.3, color: col });
+  }
+
+  // ---------- Swap handling ----------
+  async function trySwap(a, b) {
+    if (busy) return;
+    busy = true;
+    const ta = grid[a.r][a.c], tb = grid[b.r][b.c];
+    // animate swap
+    await Promise.all([
+      animate(ta, { px: PAD+b.c*TILE, py: PAD+b.r*TILE }, 0.16),
+      animate(tb, { px: PAD+a.c*TILE, py: PAD+a.r*TILE }, 0.16),
+    ]);
+    // swap in grid
+    grid[a.r][a.c] = tb; tb.r=a.r; tb.c=a.c;
+    grid[b.r][b.c] = ta; ta.r=b.r; ta.c=b.c;
+
+    if (findMatches().size === 0) {
+      // no match: animate each tile back to where it started
+      await Promise.all([
+        animate(ta, { px: PAD+a.c*TILE, py: PAD+a.r*TILE }, 0.16),
+        animate(tb, { px: PAD+b.c*TILE, py: PAD+b.r*TILE }, 0.16),
+      ]);
+      grid[a.r][a.c] = ta; ta.r=a.r; ta.c=a.c;
+      grid[b.r][b.c] = tb; tb.r=b.r; tb.c=b.c;
+      busy = false;
+      return;
+    }
+    await resolveCascades();
+    // shuffle if no moves left
+    if (!anyPossibleMove()) await reshuffle();
+    busy = false;
+  }
+
+  async function reshuffle() {
+    floaters.push({ x: boardW/2-PAD, y: boardH/2-PAD, text:"Reshuffle!", age:0, life:1, color:"#3fd0bd" });
+    do {
+      const flat = [];
+      for (let r=0;r<ROWS;r++) for(let c=0;c<COLS;c++) flat.push(grid[r][c].type);
+      for (let i=flat.length-1;i>0;i--){ const j=(Math.random()*(i+1))|0; [flat[i],flat[j]]=[flat[j],flat[i]]; }
+      let k=0;
+      for (let r=0;r<ROWS;r++) for(let c=0;c<COLS;c++){ grid[r][c].type=flat[k++]; }
+    } while (findMatches().size>0 || !anyPossibleMove());
+  }
+
+  // ---------- Input ----------
+  function cellAt(clientX, clientY) {
+    const rect = canvas.getBoundingClientRect();
+    const x = clientX - rect.left - PAD, y = clientY - rect.top - PAD;
+    const c = Math.floor(x / TILE), r = Math.floor(y / TILE);
+    if (r<0||r>=ROWS||c<0||c>=COLS) return null;
+    return { r, c };
+  }
+  // Input supports BOTH gestures:
+  //  • drag a piece onto an adjacent piece, or
+  //  • tap a piece to select it, then tap an adjacent piece to swap.
+  let pressCell = null;   // cell the pointer went down on this gesture
+  let didDrag = false;    // a drag-swap already fired this gesture
+  const adjacent = (a,b) => Math.abs(a.r-b.r) + Math.abs(a.c-b.c) === 1;
+
+  function onDown(e) {
+    if (!running || busy) return;
+    const p = point(e);
+    pressCell = cellAt(p.x, p.y);
+    didDrag = false;
+  }
+  function onMove(e) {
+    if (!running || busy || !pressCell || didDrag) return;
+    const p = point(e);
+    const cell = cellAt(p.x, p.y);
+    if (cell && adjacent(cell, pressCell)) {
+      didDrag = true;
+      const a = pressCell; pressCell = null; selected = null;
+      trySwap(a, cell);
+    }
+  }
+  function onUp(e) {
+    if (!running || busy) { pressCell = null; return; }
+    if (didDrag) { pressCell = null; return; } // handled as a drag
+    const p = point(e);
+    const cell = cellAt(p.x, p.y);
+    pressCell = null;
+    if (!cell) { selected = null; return; }    // tap outside clears selection
+    if (selected) {
+      if (cell.r === selected.r && cell.c === selected.c) {
+        selected = null;                        // tap same tile → deselect
+      } else if (adjacent(cell, selected)) {
+        const a = selected; selected = null;    // tap adjacent → swap
+        trySwap(a, cell);
+      } else {
+        selected = cell;                        // tap elsewhere → reselect
+      }
+    } else {
+      selected = cell;                          // first tap → select
+    }
+  }
+  function point(e){
+    if (e.touches && e.touches[0]) return {x:e.touches[0].clientX, y:e.touches[0].clientY};
+    if (e.changedTouches && e.changedTouches[0]) return {x:e.changedTouches[0].clientX,y:e.changedTouches[0].clientY};
+    return {x:e.clientX, y:e.clientY};
+  }
+  canvas.addEventListener("mousedown", onDown);
+  canvas.addEventListener("mousemove", onMove);
+  window.addEventListener("mouseup", onUp);
+  canvas.addEventListener("touchstart", e=>{e.preventDefault();onDown(e);}, {passive:false});
+  canvas.addEventListener("touchmove", e=>{e.preventDefault();onMove(e);}, {passive:false});
+  canvas.addEventListener("touchend", e=>{e.preventDefault();onUp(e);}, {passive:false});
+
+  // ---------- Rescue token UI + drag-to-place ----------
+  const TREE_SVG =
+    '<svg viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg">' +
+    '<rect x="21" y="34" width="6" height="9" rx="1.5" fill="#7a4a1e"/>' +
+    '<path d="M24 4 L34 18 L28 18 L37 30 L11 30 L20 18 L14 18 Z" fill="#2f9e57"/>' +
+    '<path d="M24 10 L31 20 L27 20 L33 29 L15 29 L21 20 L17 20 Z" fill="#4bd47d"/>' +
+    '</svg>';
+  const TAPE_SVG =
+    '<svg viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg">' +
+    '<path d="M33 20 L45 22 L44 29 L33 27 Z" fill="#c72d2a"/>' +
+    '<circle cx="21" cy="24" r="16" fill="#e0322f"/>' +
+    '<circle cx="21" cy="24" r="6.5" fill="#7a0f0e"/>' +
+    '<circle cx="21" cy="24" r="16" fill="none" stroke="#a81f1d" stroke-width="1.5"/>' +
+    '</svg>';
+  const treeSlot = document.getElementById("treeSlot");
+  const treeCount = document.getElementById("treeCount");
+  const treeCard = document.getElementById("treeCard");
+  const treeLabel = treeCard.querySelector(".label");
+  let treeHover = null; // {r,c} while dragging a rescue over the board
+
+  function updateTreeUI(flash) {
+    if (!LV.rescue) { const svg = treeSlot.querySelector("svg"); if (svg) svg.remove(); return; }
+    if (treesAvailable > 0) {
+      treeSlot.classList.remove("empty");
+      treeSlot.classList.add("ready");
+      const cur = treeSlot.querySelector("svg");
+      if (!cur) treeSlot.insertAdjacentHTML("afterbegin", LV.rescue.svg);
+      treeCount.textContent = treesAvailable;
+      treeCount.classList.toggle("hidden", treesAvailable < 2);
+      if (flash) { treeCard.classList.remove("flash"); void treeCard.offsetWidth; treeCard.classList.add("flash"); }
+    } else {
+      treeSlot.classList.add("empty");
+      treeSlot.classList.remove("ready");
+      const svg = treeSlot.querySelector("svg"); if (svg) svg.remove();
+      treeCount.classList.add("hidden");
+    }
+  }
+
+  let treeGhost = null;
+  function treeDown(e) {
+    if (!running || busy || treesAvailable <= 0) return;
+    e.preventDefault();
+    treeGhost = document.createElement("div");
+    treeGhost.className = "tree-ghost";
+    treeGhost.innerHTML = LV.rescue.svg;
+    document.body.appendChild(treeGhost);
+    treeMove(e);
+    window.addEventListener("pointermove", treeMove);
+    window.addEventListener("pointerup", treeUp);
+  }
+  function treeMove(e) {
+    if (!treeGhost) return;
+    treeGhost.style.left = e.clientX + "px";
+    treeGhost.style.top = e.clientY + "px";
+    const r = canvas.getBoundingClientRect();
+    treeHover = cellAtClient(e.clientX, e.clientY, r);
+  }
+  function treeUp(e) {
+    window.removeEventListener("pointermove", treeMove);
+    window.removeEventListener("pointerup", treeUp);
+    if (treeGhost) { treeGhost.remove(); treeGhost = null; }
+    const r = canvas.getBoundingClientRect();
+    const cell = cellAtClient(e.clientX, e.clientY, r);
+    treeHover = null;
+    if (cell) useTree(cell);
+  }
+  function cellAtClient(cx, cy, rect) {
+    const x = cx - rect.left - PAD, y = cy - rect.top - PAD;
+    const c = Math.floor(x / TILE), rr = Math.floor(y / TILE);
+    if (rr<0||rr>=ROWS||c<0||c>=COLS) return null;
+    return { r: rr, c };
+  }
+  treeSlot.addEventListener("pointerdown", treeDown);
+
+  // ---------- Drawing ----------
+  function roundRect(x,y,w,h,r){
+    ctx.beginPath();
+    ctx.moveTo(x+r,y);
+    ctx.arcTo(x+w,y,x+w,y+h,r);
+    ctx.arcTo(x+w,y+h,x,y+h,r);
+    ctx.arcTo(x,y+h,x,y,r);
+    ctx.arcTo(x,y,x+w,y,r);
+    ctx.closePath();
+  }
+
+  // ----- RV silhouettes -----
+  // Each type is drawn as a recolorable silhouette (from the RVezy reference art),
+  // composed of same-color rounded rects + polygons, with light windows and dark
+  // wheels. Design space is DW x DH; drawRV() scales it into the tile.
+  const DW = 128, DH = 84, GY = 68; // ground line (wheel centers)
+  let _col = "#fff";
+  function rr(x,y,w,h,r){ roundRect(x,y,w,h,r); ctx.fill(); }         // body piece
+  function win(x,y,w,h){ ctx.fillStyle="#ffffff"; roundRect(x,y,w,h,2.5); ctx.fill(); ctx.fillStyle=_col; }
+  function poly(pts){ ctx.beginPath(); ctx.moveTo(pts[0][0],pts[0][1]); for(let i=1;i<pts.length;i++) ctx.lineTo(pts[i][0],pts[i][1]); ctx.closePath(); ctx.fill(); }
+  function wheel(cx){
+    ctx.fillStyle = "#20242b"; circle(cx, GY, 9.5);
+    ctx.fillStyle = "rgba(255,255,255,0.16)"; circle(cx, GY, 3.8);
+    ctx.fillStyle = _col;
+  }
+  // tool helpers (level 2)
+  function hole(cx,cy,r){ ctx.fillStyle="#c8d1dc"; circle(cx,cy,r); ctx.fillStyle=_col; } // punched hole
+  function det(x,y,w,h,r){ ctx.fillStyle="rgba(0,0,0,0.18)"; roundRect(x,y,w,h,r||1.5); ctx.fill(); ctx.fillStyle=_col; } // shadow detail
+  function bar(pts){ poly(pts); } // filled quad, alias for readability
+  function hex(cx,cy,R){ const p=[]; for(let i=0;i<6;i++){ const a=i*Math.PI/3; p.push([cx+R*Math.cos(a), cy+R*Math.sin(a)]); } poly(p); }
+
+  const SIL_L1 = [
+    // 0 — Class C motorhome (cab-over bunk)
+    () => { rr(36,12,88,52,6); rr(6,34,36,30,6); rr(4,17,42,19,5);
+            win(9,22,28,10); win(11,39,21,15); win(52,20,26,16); win(86,20,30,16);
+            wheel(28); wheel(104); },
+    // 1 — Class A coach (bus)
+    () => { rr(4,14,120,50,7); poly([[4,18],[18,14],[18,26],[4,26]]);
+            win(9,21,25,19); win(46,20,30,15); win(82,20,34,15);
+            wheel(26); wheel(104); },
+    // 2 — Travel trailer (with hitch)
+    () => { rr(26,24,84,38,11);
+            poly([[30,50],[6,66],[13,68],[36,54]]); rr(2,63,11,5,2);
+            win(38,30,28,17); win(90,30,14,26);
+            wheel(66); },
+    // 3 — Pop-top campervan
+    () => { rr(8,34,112,28,9);
+            poly([[24,34],[33,17],[101,15],[110,34]]);
+            win(15,40,25,15); win(70,40,34,15);
+            wheel(32); wheel(98); },
+    // 4 — Fifth wheel trailer (gooseneck, dual axle)
+    () => { rr(4,26,92,36,7); rr(66,10,54,20,6); rr(110,29,9,11,2);
+            win(12,32,24,15); win(44,32,20,15); win(98,15,16,10);
+            wheel(32); wheel(52); },
+    // 5 — Camper van (rounded)
+    () => { rr(8,22,112,40,15);
+            win(14,29,22,15); win(46,29,26,15); win(82,29,24,15);
+            wheel(34); wheel(96); },
+  ];
+
+  // Level 2 — car parts (from Rock's reference sheet). Filled silhouettes in the
+  // tile colour with "hole"/light and "det"/shadow accents. Same DW x DH box.
+  const lite = (fn) => { ctx.fillStyle="#e2e7ed"; fn(); ctx.fillStyle=_col; }; // light detail
+  const SIL_L2 = [
+    // 0 — Tire tread (rounded tread barrel with grooves)
+    () => { rr(40,7,48,70,22);
+            lite(() => { for (const gx of [52,64,76]) { roundRect(gx-2,15,4,54,2); ctx.fill(); }
+                         roundRect(44,11,40,3,1.5); ctx.fill(); roundRect(44,63,40,3,1.5); ctx.fill(); }); },
+    // 1 — Wheelbase / chassis (top view: spine + 2 axles + 4 wheels)
+    () => { rr(33,39,62,7,3);
+            rr(30,17,7,50,3); rr(91,17,7,50,3);
+            rr(20,13,26,12,5); rr(20,55,26,12,5);
+            rr(82,13,26,12,5); rr(82,55,26,12,5); },
+    // 2 — Muffler (canister + inlet/outlet pipes)
+    () => { rr(14,39,26,8,4);
+            rr(36,31,56,24,12);
+            det(47,33,2,20,1); det(80,33,2,20,1);
+            rr(88,39,15,8,4); rr(97,20,8,23,4); circle(101,20,5); },
+    // 3 — Paint spray gun (body + cup + pistol grip + nozzle)
+    () => { rr(28,29,52,13,6);
+            poly([[28,30],[15,33],[15,40],[28,43]]); circle(14,36,2.6);
+            rr(46,13,20,17,4); rr(48,8,16,7,3);
+            poly([[64,40],[80,40],[86,73],[70,73]]);
+            rr(66,69,20,6,3);
+            det(65,45,4,18,1.5); },
+    // 4 — Spark plug (terminal, insulator, hex, threaded tip)
+    () => { rr(58,7,12,9,3);
+            rr(53,16,22,18,6);
+            lite(() => { roundRect(56,20,16,2.5,1); ctx.fill(); roundRect(56,25,16,2.5,1); ctx.fill(); });
+            hex(64,40,14);
+            rr(56,48,16,16,2);
+            det(59,51,10,1.6,0.6); det(59,55,10,1.6,0.6); det(59,59,10,1.6,0.6);
+            rr(61,64,6,12,2); poly([[61,74],[52,74],[52,70],[61,70]]); },
+    // 5 — Battery (body, terminals, lightning bolt)
+    () => { rr(28,25,72,45,7);
+            rr(39,17,13,10,2); rr(76,17,13,10,2);
+            lite(() => poly([[67,31],[51,51],[62,51],[57,65],[77,43],[66,43],[71,31]])); },
+  ];
+
+  // Level 3 — negotiation / communication icons.
+  const SIL_L3 = [
+    // 0 — Camera (body, lens, viewfinder, flash)
+    () => { rr(44,17,24,10,3);
+            rr(20,26,88,42,8);
+            circle(64,47,16); hole(64,47,8); lite(()=>circle(60,43,3));
+            rr(88,31,12,7,2); },
+    // 1 — Message (chat bubble + tail + dots)
+    () => { rr(18,16,92,44,15);
+            poly([[40,58],[34,74],[58,58]]);
+            lite(()=>{ circle(46,38,4.5); circle(64,38,4.5); circle(82,38,4.5); }); },
+    // 2 — Puzzle piece (single colour: body + knobs out the top & right)
+    () => { rr(40,32,44,40,7);
+            circle(58,32,11);      // top knob (outie)
+            circle(84,52,11); },   // right knob (outie)
+    // 3 — Contract (page, fold, text lines, signature, seal)
+    () => { rr(35,8,58,68,4); poly([[79,8],[93,8],[93,22]]);
+            ctx.fillStyle="#eef2f5";
+            for (const ly of [20,29,38,47]) { roundRect(44,ly,40,3,1.5); ctx.fill(); }
+            roundRect(44,58,30,3,1.5); ctx.fill(); ctx.fillStyle=_col;
+            circle(78,63,7); hole(78,63,3.5); },
+    // 4 — Paperclip (bent-wire outline, slightly diagonal like an attachment clip)
+    () => { ctx.save();
+            ctx.translate(64,42); ctx.rotate(-0.42); ctx.translate(-64,-42);
+            ctx.strokeStyle=_col; ctx.lineWidth=8; ctx.lineJoin="round"; ctx.lineCap="round";
+            roundRect(46,10,36,64,16); ctx.stroke();          // outer loop
+            ctx.beginPath();                                   // inner wire (open at top)
+            ctx.moveTo(56,20); ctx.lineTo(56,56);
+            ctx.arcTo(56,66,64,66,9); ctx.arcTo(72,66,72,56,9);
+            ctx.lineTo(72,26); ctx.stroke();
+            ctx.restore(); },
+    // 5 — Price tag (pointed tag + hole + down arrow)
+    () => { poly([[42,18],[104,18],[104,66],[42,66],[22,42]]);
+            hole(40,42,6);
+            lite(()=>poly([[70,28],[80,28],[80,44],[88,44],[75,58],[62,44],[70,44]])); },
+  ];
+
+  // Draw an RV tile. To use real images later, replace the SILHOUETTES call with
+  // ctx.drawImage(TYPES[type].img, 0, 0, DW, DH) inside the same transform.
+  function drawRV(type, x, y, s) {
+    const T = TYPES[type];
+    ctx.save();
+    // tile background chip (light, so the blue RVs stand out clearly)
+    roundRect(x+s*0.06, y+s*0.06, s*0.88, s*0.88, s*0.18);
+    const g = ctx.createLinearGradient(x, y, x, y+s);
+    g.addColorStop(0, "#f6f9fd");
+    g.addColorStop(1, "#dde6f1");
+    ctx.fillStyle = g; ctx.fill();
+
+    // into design space, centered in the chip
+    const scale = (s*0.82) / DW;
+    ctx.translate(x + (s - DW*scale)/2, y + (s - DH*scale)/2 + s*0.03);
+    ctx.scale(scale, scale);
+    _col = T.body;
+    ctx.fillStyle = _col;
+    SILHOUETTES[type]();
+    ctx.restore();
+  }
+  function circle(x,y,r){ ctx.beginPath(); ctx.arc(x,y,r,0,Math.PI*2); ctx.fill(); }
+
+  function draw() {
+    ctx.clearRect(0,0,boardW,boardH);
+    ctx.save();
+    if (shake > 0.2) {
+      ctx.translate((Math.random()-0.5)*shake, (Math.random()-0.5)*shake);
+    }
+    // board bg
+    roundRect(2,2,boardW-4,boardH-4, 18);
+    const bg = ctx.createLinearGradient(0,0,0,boardH);
+    bg.addColorStop(0, LV.boardTop); bg.addColorStop(1, LV.boardBot);
+    ctx.fillStyle = bg; ctx.fill();
+
+    // grid cells
+    for (let r=0;r<ROWS;r++) for(let c=0;c<COLS;c++){
+      const x = PAD + c*TILE, y = PAD + r*TILE;
+      roundRect(x+3,y+3,TILE-6,TILE-6, TILE*0.14);
+      ctx.fillStyle = (r+c)%2 ? "rgba(255,255,255,0.03)" : "rgba(255,255,255,0.06)";
+      ctx.fill();
+    }
+
+    // selected highlight
+    if (selected && grid[selected.r] && grid[selected.r][selected.c]) {
+      const x = PAD + selected.c*TILE, y = PAD + selected.r*TILE;
+      roundRect(x+2,y+2,TILE-4,TILE-4, TILE*0.16);
+      ctx.strokeStyle = LV.accent; ctx.lineWidth = 3; ctx.stroke();
+    }
+
+    // tiles
+    for (let r=0;r<ROWS;r++) for(let c=0;c<COLS;c++){
+      const t = grid[r][c];
+      if (!t) continue;
+      drawRV(t.type, t.px, t.py, TILE);
+    }
+
+    // rescue drop preview (plus for tree, full row for red tape)
+    if (treeHover) {
+      for (const [r,c] of rescueCells(treeHover)) {
+        if (r<0||r>=ROWS||c<0||c>=COLS) continue;
+        const x = PAD + c*TILE, y = PAD + r*TILE;
+        roundRect(x+2,y+2,TILE-4,TILE-4, TILE*0.16);
+        ctx.fillStyle = LV.rescue.previewFill; ctx.fill();
+        ctx.strokeStyle = LV.rescue.burst; ctx.lineWidth = 3; ctx.stroke();
+      }
+    }
+
+    // particles
+    for (const p of particles) {
+      const k = 1 - p.age/p.life;
+      if (p.ring) {
+        ctx.globalAlpha = k*0.6;
+        ctx.strokeStyle = p.color; ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.arc(p.x,p.y, p.r + (1-k)*TILE*0.7, 0, Math.PI*2); ctx.stroke();
+        ctx.globalAlpha = 1; continue;
+      }
+      if (p.paper) {
+        ctx.globalAlpha = Math.max(0, k);
+        ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.rot);
+        ctx.fillStyle = p.color; ctx.fillRect(-p.w/2, -p.h/2, p.w, p.h);
+        ctx.restore(); ctx.globalAlpha = 1; continue;
+      }
+      ctx.globalAlpha = Math.max(0,k);
+      ctx.fillStyle = p.color;
+      ctx.beginPath(); ctx.arc(p.x,p.y,p.r,0,Math.PI*2); ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+
+    // red-pen strikethroughs (paperwork fx)
+    for (const s of strikes) {
+      const drawT = 0.14;
+      const p = Math.min(1, s.age/drawT);
+      const ex = s.x0 + (s.x1-s.x0)*p, ey = s.y0 + (s.y1-s.y0)*p;
+      const fade = s.age < drawT ? 1 : Math.max(0, 1-(s.age-drawT)/(s.life-drawT));
+      const mx = (s.x0+ex)/2 + (s.y1-s.y0)*0.05, my = (s.y0+ey)/2 - (s.x1-s.x0)*0.05;
+      ctx.globalAlpha = fade;
+      ctx.strokeStyle = "#d3382c"; ctx.lineWidth = Math.max(3, TILE*0.1); ctx.lineCap = "round";
+      ctx.beginPath(); ctx.moveTo(s.x0, s.y0); ctx.quadraticCurveTo(mx, my, ex, ey); ctx.stroke();
+      ctx.globalAlpha = 1;
+    }
+
+    // floaters
+    for (const f of floaters) {
+      const k = 1 - f.age/f.life;
+      ctx.globalAlpha = Math.max(0,k);
+      ctx.font = "900 " + Math.floor(TILE*0.42) + "px Trebuchet MS, sans-serif";
+      ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      ctx.lineWidth = 4; ctx.strokeStyle = "rgba(0,0,0,0.5)";
+      ctx.strokeText(f.text, f.x, f.y);
+      ctx.fillStyle = f.color; ctx.fillText(f.text, f.x, f.y);
+    }
+    ctx.globalAlpha = 1;
+    ctx.restore();
+  }
+
+  // ---------- Loop ----------
+  let last = 0;
+  function loop(ts) {
+    const dt = Math.min(0.05, (ts - last)/1000 || 0);
+    last = ts;
+    updateTweens(dt);
+    updateParticles(dt);
+    if (shake > 0) shake = Math.max(0, shake - dt*40);
+    draw();
+    requestAnimationFrame(loop);
+  }
+
+  // ---------- Timer & UI ----------
+  const elDamage = document.getElementById("damage");
+  const elTime = document.getElementById("time");
+  const timeCard = document.getElementById("timeCard");
+  function updateDamageUI(){ elDamage.textContent = "$" + damage.toLocaleString(); }
+
+  let timerId = null;
+  function startTimer() {
+    clearInterval(timerId);
+    timeLeft = GAME_SECONDS;
+    elTime.textContent = timeLeft;
+    timeCard.classList.remove("low");
+    timerId = setInterval(() => {
+      timeLeft--;
+      elTime.textContent = Math.max(0, timeLeft);
+      if (timeLeft <= 10) timeCard.classList.add("low");
+      if (timeLeft <= 0) { clearInterval(timerId); endGame(); }
+    }, 1000);
+  }
+
+  const RANKS_L1 = [
+    [0,        "No-Claims Bonus 🏆", "Barely a scratch."],
+    [3000,     "Fender Bender",      "The deductible's got this."],
+    [8000,     "Parking Lot Chaos",  "Somebody's premium is going up."],
+    [16000,    "Total Write-Off",    "The adjuster needs a coffee."],
+    [28000,    "Fleet Catastrophe",  "Actuaries are sweating."],
+    [45000,    "Insurance Nightmare 🔥","They're revoking your policy."],
+  ];
+  const RANKS_L2 = [
+    [0,        "Fair Quote 😇",           "Suspiciously honest."],
+    [9000,     "Padded Invoice",          "A few extra 'shop fees'."],
+    [24000,    "Creative Accounting",     "The customer starts squinting."],
+    [48000,    "Highway Robbery",         "That's... a lot of labour hours."],
+    [84000,    "Grand Larceny 💰",        "Even the boss is impressed."],
+    [135000,   "Certified Scam Artist 🔥","The regulators are calling."],
+  ];
+  // Level 3 ranks are keyed by FRACTION of the quote negotiated off (0–1).
+  const RANKS_L3 = [
+    [0,    "Rolled Over 🫠",        "You basically paid the sticker."],
+    [0.15, "Took the Quote",        "Only minor concessions."],
+    [0.35, "Fair Deal 🤝",          "Everyone walks away okay."],
+    [0.55, "Shrewd Haggler",        "They're sweating now."],
+    [0.72, "Master Negotiator 💼",  "Ruthless across the table."],
+    [0.88, "Reverse Robbery 🔥",    "Somehow THEY owe YOU."],
+  ];
+  function rankFor(d){
+    const ranks = LV.ranks;
+    let best = ranks[0];
+    for (const r of ranks) if (d >= r[0]) best = r;
+    return best;
+  }
+
+  // ---------- Level configuration ----------
+  const UNLOCK_TARGET = 15000;     // reach this in L1 to unlock L2
+  const UNLOCK_TARGET_L3 = 50000;  // reach this in L2 to unlock L3
+  const DEFAULT_START_PRICE = 60000; // L3 opening price if no L2 run is carried
+  const LEVELS = {
+    1: {
+      name: "Wreck Rush", brandSub: "Wreck Rush", hudLabel: "Insurance Damage",
+      types: TYPES_L1, sils: SIL_L1, scoreMult: 1, fx: "wreck", mode: "add", connectedClear: false,
+      boardTop: "#0d3346", boardBot: "#0a2636", accent: "#ffce54", bodyClass: "",
+      ranks: RANKS_L1, finalLabel: "Total Damage", unitNoun: "RVs",
+      titleHTML: 'Wreck <span class="accent">Rush</span>',
+      desc: 'Swap adjacent RVs to line up <b>3 or more</b>. Every line is a claim — the bigger the line, the bigger the payout. Rack up the most damage in 90 seconds!',
+      rescue: { kind:"plus", svg: TREE_SVG, shout:"TIMBER!", label:"Rescue",
+                burst:"#5fe08c", burst2:"#2f9e57", previewFill:"rgba(75,212,125,0.30)",
+                title:"Drag onto the board to knock out a plus of tiles" },
+    },
+    2: {
+      name: "Quote Rush", brandSub: "Quote Rush", hudLabel: "Quote Total",
+      types: TYPES_L2, sils: SIL_L2, scoreMult: 3, fx: "paper", mode: "add", connectedClear: false,
+      boardTop: "#2b2f36", boardBot: "#16181c", accent: "#ff8c1a", bodyClass: "level-2",
+      ranks: RANKS_L2, finalLabel: "Final Quote", unitNoun: "parts",
+      titleHTML: 'Quote <span class="accent">Rush</span>',
+      desc: 'You\'re the garage estimator now. Match <b>3 or more</b> tools to add line items — every one is auto-padded <b>×3</b>. Inflate the repair quote as high as you can in 90 seconds!',
+      rescue: { kind:"row", svg: TAPE_SVG, shout:"RED TAPE!", label:"Red Tape",
+                burst:"#ff5c4d", burst2:"#b02018", previewFill:"rgba(224,50,47,0.28)",
+                title:"Drag onto the board to wrap a whole row in red tape" },
+    },
+    3: {
+      name: "The Negotiation", brandSub: "Negotiation", hudLabel: "Their Quote",
+      types: TYPES_L3, sils: SIL_L3, scoreMult: 1, fx: "deal", mode: "reduce", connectedClear: true,
+      boardTop: "#1c3a2e", boardBot: "#0e211a", accent: "#8fe0b0", bodyClass: "level-3",
+      ranks: RANKS_L3, finalLabel: "Final Price", unitNoun: "tiles",
+      titleHTML: 'The <span class="accent">Negotiation</span>',
+      desc: 'Now haggle the padded quote back <b>down</b>. Line up <b>3 or more</b> and every connected matching tile goes with it. The price drops in ever-smaller bites — get it as low as you can in 90 seconds. No power-ups; just leverage.',
+      rescue: null,
+    },
+  };
+  let LV = LEVELS[1];
+
+  const damageLabel = document.querySelector("#damageCard .label");
+  const brandSub = document.querySelector("#brand small");
+
+  function setLevel(n) {
+    level = n; LV = LEVELS[n];
+    TYPES = LV.types; SILHOUETTES = LV.sils; scoreMult = LV.scoreMult;
+    document.body.classList.toggle("level-2", LV.bodyClass === "level-2");
+    document.body.classList.toggle("level-3", LV.bodyClass === "level-3");
+    damageLabel.textContent = LV.hudLabel;
+    brandSub.innerHTML = "&nbsp;" + LV.brandSub;
+    if (LV.rescue) {
+      treeCard.style.display = "";
+      treeLabel.textContent = LV.rescue.label;
+      treeCard.title = LV.rescue.title;
+    } else {
+      treeCard.style.display = "none";  // no power-ups this level
+    }
+    buildLegend();
+  }
+
+  // ---------- Screens ----------
+  const startScreen = document.getElementById("startScreen");
+  const endScreen = document.getElementById("endScreen");
+
+  function buildLegend(){
+    const el = document.getElementById("legend");
+    el.innerHTML = TYPES.map(t=>`<span><i style="background:${t.body}"></i>${t.name}</span>`).join("");
+  }
+
+  // ---------- Unlock persistence ----------
+  function l2Unlocked() { try { return localStorage.getItem("rvezy_l2_unlocked") === "1"; } catch(e){ return false; } }
+  function unlockL2() { try { localStorage.setItem("rvezy_l2_unlocked","1"); } catch(e){} }
+  function l3Unlocked() { try { return localStorage.getItem("rvezy_l3_unlocked") === "1"; } catch(e){ return false; } }
+  function unlockL3() { try { localStorage.setItem("rvezy_l3_unlocked","1"); } catch(e){} }
+  function saveL2Score(v) { lastL2Score = v; try { localStorage.setItem("rvezy_l2_score", String(v)); } catch(e){} }
+  function loadL2Score() { try { const v = parseInt(localStorage.getItem("rvezy_l2_score"),10); return isFinite(v) ? v : 0; } catch(e){ return 0; } }
+
+  function mkBtn(text, fn, alt) {
+    const b = document.createElement("button");
+    b.className = "play" + (alt ? " alt small" : "");
+    b.textContent = text;
+    b.addEventListener("click", fn);
+    return b;
+  }
+  function lockHint(html) {
+    const d = document.createElement("div");
+    d.className = "hint"; d.innerHTML = html;
+    return d;
+  }
+
+  function showStart() {
+    setLevel(1);              // start screen shows Wreck Rush branding + board
+    newBoardNoMatches();
+    document.getElementById("startTitle").innerHTML = LEVELS[1].titleHTML;
+    document.getElementById("startDesc").innerHTML = LEVELS[1].desc;
+    const box = document.getElementById("levelBtns");
+    box.innerHTML = "";
+    box.appendChild(mkBtn("Start Wreck Rush", () => startGame(1)));
+    if (l2Unlocked()) {
+      box.appendChild(mkBtn("🔧 Quote Rush · Level 2", () => startGame(2), true));
+    } else {
+      box.appendChild(lockHint("🔒 Reach <b>$" + UNLOCK_TARGET.toLocaleString() + "</b> in Wreck Rush to unlock the Garage"));
+    }
+    if (l3Unlocked()) {
+      box.appendChild(mkBtn("🤝 The Negotiation · Level 3", () => startGame(3), true));
+    } else if (l2Unlocked()) {
+      box.appendChild(lockHint("🔒 Reach <b>$" + UNLOCK_TARGET_L3.toLocaleString() + "</b> in Quote Rush to unlock the Negotiation"));
+    }
+    running = false;
+    startScreen.classList.remove("hidden");
+    endScreen.classList.add("hidden");
+  }
+
+  function startGame(n) {
+    setLevel(n);
+    startScreen.classList.add("hidden");
+    endScreen.classList.add("hidden");
+    damage = 0; bestLine = 0; selected = null; busy = false;
+    treesAvailable = 0; treesGranted = 0; treeHover = null; updateTreeUI();
+    particles.length = 0; floaters.length = 0; strikes.length = 0; tweens.length = 0; shake = 0;
+    if (LV.mode === "reduce") {          // start from the carried (inflated) quote
+      startPrice = lastL2Score || loadL2Score() || DEFAULT_START_PRICE;
+      damage = startPrice;
+    }
+    updateDamageUI();
+    newBoardNoMatches();
+    if (!anyPossibleMove()) reshuffle();
+    running = true;
+    startTimer();
+  }
+
+  async function endGame() {
+    running = false;
+    document.getElementById("finalLabel").innerHTML =
+      LV.finalLabel + "<b>$" + damage.toLocaleString() + "</b>";
+
+    if (LV.mode === "reduce") {
+      const off = Math.max(0, startPrice - damage);
+      const pct = startPrice > 0 ? off / startPrice : 0;
+      const [ , title, sub] = rankFor(pct);
+      document.getElementById("rank").textContent = title;
+      document.getElementById("bestLine").textContent =
+        "Knocked off " + Math.round(pct*100) + "%  ($" + off.toLocaleString() + ")  •  " + sub;
+    } else {
+      const [ , title, sub] = rankFor(damage);
+      document.getElementById("rank").textContent = title;
+      document.getElementById("bestLine").textContent =
+        "Biggest line: " + bestLine + " " + LV.unitNoun + "  •  " + sub;
+    }
+
+    // carry the quote forward so the Negotiation can start from it
+    if (level === 2) saveL2Score(damage);
+
+    const unlockMsg = document.getElementById("unlockMsg");
+    let msg = "";
+    if (level === 1 && damage >= UNLOCK_TARGET) { if (!l2Unlocked()) msg = "🔧 Garage unlocked — Level 2: Quote Rush is now available!"; unlockL2(); }
+    if (level === 2 && damage >= UNLOCK_TARGET_L3) { if (!l3Unlocked()) msg = "🤝 Level 3 unlocked — bring that quote back down in The Negotiation!"; unlockL3(); }
+    if (msg) { unlockMsg.textContent = msg; unlockMsg.classList.remove("hidden"); }
+    else unlockMsg.classList.add("hidden");
+
+    const box = document.getElementById("endBtns");
+    box.innerHTML = "";
+    box.appendChild(mkBtn("Play Again", () => startGame(level)));
+    if (level === 1 && l2Unlocked()) box.appendChild(mkBtn("🔧 Play Quote Rush →", () => startGame(2), true));
+    if (level === 2 && l3Unlocked()) box.appendChild(mkBtn("🤝 Play The Negotiation →", () => startGame(3), true));
+    if (level === 2) box.appendChild(mkBtn("← Back to Wreck Rush", () => startGame(1), true));
+    if (level === 3) box.appendChild(mkBtn("← Back to Quote Rush", () => startGame(2), true));
+    box.appendChild(mkBtn("Menu", showStart, true));
+    endScreen.classList.remove("hidden");
+  }
+
+  // ---------- Init ----------
+  function init(){
+    lastL2Score = loadL2Score();
+    sizeCanvas();
+    showStart();          // applies level 1, builds background board + menu
+    requestAnimationFrame(loop);
+  }
+  window.addEventListener("resize", () => { sizeCanvas(); });
+  init();
+})();
+</script>
