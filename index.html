@@ -1,5 +1,6 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+<meta name="robots" content="noindex, nofollow" />
 <title>RVezy Wreck Rush</title>
 <style>
   :root {
@@ -1234,19 +1235,10 @@
     newBoardNoMatches();
     document.getElementById("startTitle").innerHTML = LEVELS[1].titleHTML;
     document.getElementById("startDesc").innerHTML = LEVELS[1].desc;
+    // Linear progression only — always start at Level 1; advance by beating each level.
     const box = document.getElementById("levelBtns");
     box.innerHTML = "";
     box.appendChild(mkBtn("Start Wreck Rush", () => startGame(1)));
-    if (l2Unlocked()) {
-      box.appendChild(mkBtn("🔧 Quote Rush · Level 2", () => startGame(2), true));
-    } else {
-      box.appendChild(lockHint("🔒 Reach <b>$" + UNLOCK_TARGET.toLocaleString() + "</b> in Wreck Rush to unlock the Garage"));
-    }
-    if (l3Unlocked()) {
-      box.appendChild(mkBtn("🤝 The Negotiation · Level 3", () => startGame(3), true));
-    } else if (l2Unlocked()) {
-      box.appendChild(lockHint("🔒 Reach <b>$" + UNLOCK_TARGET_L3.toLocaleString() + "</b> in Quote Rush to unlock the Negotiation"));
-    }
     running = false;
     startScreen.classList.remove("hidden");
     endScreen.classList.add("hidden");
@@ -1299,13 +1291,12 @@
     if (msg) { unlockMsg.textContent = msg; unlockMsg.classList.remove("hidden"); }
     else unlockMsg.classList.add("hidden");
 
+    // Linear only: replay this level, or advance one level ONLY if you earned it this run.
     const box = document.getElementById("endBtns");
     box.innerHTML = "";
     box.appendChild(mkBtn("Play Again", () => startGame(level)));
-    if (level === 1 && l2Unlocked()) box.appendChild(mkBtn("🔧 Play Quote Rush →", () => startGame(2), true));
-    if (level === 2 && l3Unlocked()) box.appendChild(mkBtn("🤝 Play The Negotiation →", () => startGame(3), true));
-    if (level === 2) box.appendChild(mkBtn("← Back to Wreck Rush", () => startGame(1), true));
-    if (level === 3) box.appendChild(mkBtn("← Back to Quote Rush", () => startGame(2), true));
+    if (level === 1 && damage >= UNLOCK_TARGET) box.appendChild(mkBtn("🔧 Next: Quote Rush →", () => startGame(2)));
+    if (level === 2 && damage >= UNLOCK_TARGET_L3) box.appendChild(mkBtn("🤝 Next: The Negotiation →", () => startGame(3)));
     box.appendChild(mkBtn("Menu", showStart, true));
     endScreen.classList.remove("hidden");
   }
